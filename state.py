@@ -29,7 +29,9 @@ def init_state():
     if state.current_convo:
         fetch_messages_state(convo=state.current_convo, rerun=False)
 
+    
     state.initialized = True
+    
     st.rerun()
 
 # fetch all agents
@@ -69,7 +71,7 @@ def fetch_convos_state(agent=None, rerun=True):
         )
 
         convos = list(client.list_conversations(request=request))
-        convos = [c for c in convos if c.agents[0] == agent.name]
+        convos = [c for c in convos if c.agents and c.agents[0] == agent.name]
         state.convos = convos if len(convos) > 0 else []
         if rerun:
             st.rerun()

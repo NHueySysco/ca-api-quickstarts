@@ -80,6 +80,8 @@ def handle_data_response(resp):
 
 def handle_chart_response(resp):
   def _convert(v):
+    if v is None:
+      return None
     if isinstance(v, proto.marshal.collections.maps.MapComposite):
       return {k: _convert(v) for k, v in v.items()}
     elif isinstance(v, proto.marshal.collections.RepeatedComposite):

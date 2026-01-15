@@ -31,6 +31,40 @@ def handle_create_convo():
     state.current_convo = create_convo(agent=state.current_agent)
     state.convo_messages = []
 
+def handle_user_input(user_input):
+    state = st.session_state
+    if len(state.convos) == 0:
+        handle_create_convo()
+    # Record user message
+    state.convo_messages.append(geminidataanalytics.Message(user_message={"text": user_input}))
+    with st.chat_message("user"):
+        st.markdown(user_input)
+
+    # Assistant response
+    with st.chat_message("assistant"):
+        with st.spinner("Thinking... 🤖"):
+            user_msg = geminidataanalytics.Message(user_message={"text": user_input})
+            convo_ref = geminidataanalytics.ConversationReference()
+            convo_ref.conversation = state.current_convo.name
+            convo_ref.data_agent_context.data_agent = state.current_agent.name
+
+            if is_looker_agent(state.current_agent):
+                credentials = geminidataanalytics.Credentials()
+                credentials.oauth.secret.client_id = st.secrets.looker.client_id
+                credentials.oauth.secret.client_secret = st.secrets.looker.client_secret
+                convo_ref.data_agent_context.credentials = credentials
+
+
+            req = geminidataanalytics.ChatRequest(
+                parent=f"projects/{st.secrets.cloud.project_id}/locations/global",
+                messages=[user_msg],
+                conversation_reference=convo_ref,
+            )
+            for message in state.chat_client.chat(request=req):
+                show_message(message)
+                state.convo_messages.append(message)
+        st.rerun()
+
 def conversations_main():
     state = st.session_state
 
@@ -113,37 +147,7 @@ def conversations_main():
     user_input = st.chat_input("What would you like to know?")
 
     if user_input:
-        if len(state.convos) == 0:
-            handle_create_convo()
-        # Record user message
-        state.convo_messages.append(geminidataanalytics.Message(user_message={"text": user_input}))
-        with st.chat_message("user"):
-            st.markdown(user_input)
-
-        # Assistant response
-        with st.chat_message("assistant"):
-            with st.spinner("Thinking... 🤖"):
-                user_msg = geminidataanalytics.Message(user_message={"text": user_input})
-                convo_ref = geminidataanalytics.ConversationReference()
-                convo_ref.conversation = state.current_convo.name
-                convo_ref.data_agent_context.data_agent = state.current_agent.name
-
-                if is_looker_agent(state.current_agent):
-                    credentials = geminidataanalytics.Credentials()
-                    credentials.oauth.secret.client_id = st.secrets.looker.client_id
-                    credentials.oauth.secret.client_secret = st.secrets.looker.client_secret
-                    convo_ref.data_agent_context.credentials = credentials
-
-
-                req = geminidataanalytics.ChatRequest(
-                    parent=f"projects/{st.secrets.cloud.project_id}/locations/global",
-                    messages=[user_msg],
-                    conversation_reference=convo_ref,
-                )
-                for message in state.chat_client.chat(request=req):
-                    show_message(message)
-                    state.convo_messages.append(message)
-            st.rerun()
+        handle_user_input(user_input)
 
 def is_looker_agent(agent) -> bool:
     datasource_references = agent.data_analytics_agent.published_context.datasource_references
